@@ -21,13 +21,13 @@ on:
           - hyperos4
           - hyperos3
       fs_type:
-        description: "Partition filesystem (erofs recommended for 3.5 GB mi8953_dynpart pool)"
+        description: "Partition filesystem (ext4 required for Snady 4.19 kernel)"
         required: false
-        default: "erofs"
+        default: "ext4"
         type: choice
         options:
-          - erofs
           - ext4
+          - erofs
 
 jobs:
   port-ysl:
