@@ -130,8 +130,11 @@ if [[ -f "$OUT_DIR/vendor.img" ]]; then
       echo "--- vendor/etc/selinux/plat_sepolicy_vers.txt ---"
       cat "$WORK_DIR/base_vendor/etc/selinux/plat_sepolicy_vers.txt" 2>/dev/null || echo "(not found)"
     } >> "$VENDOR_REPORT"
+  else
+    echo "NOTE: Could not mount or extract base vendor.img." >> "$VENDOR_REPORT"
   fi
 fi
+cat "$VENDOR_REPORT"
 
 echo "[5/8] Extracting donor HyperOS 4 ROM zip..."
 unzip -q "$DONOR_ROM" -d "$WORK_DIR/donor_raw"
@@ -283,11 +286,14 @@ TOTAL_BYTES=0
   echo ""
   echo "Combined total: $((TOTAL_BYTES / 1024 / 1024)) MiB (${TOTAL_BYTES} bytes)"
   echo ""
-  echo "--- Top 20 largest folders remaining in product/ ---"
-  du -m "$WORK_DIR/trees/product" 2>/dev/null | sort -nr | head -n 20 || true
+  echo "--- product/ subdirs >= 15 MiB ---"
+  du -m --max-depth=2 "$WORK_DIR/trees/product" 2>/dev/null | awk '$1 >= 15' | sort -nr || true
   echo ""
-  echo "--- Top 20 largest folders remaining in system/ ---"
-  du -m "$WORK_DIR/trees/system" 2>/dev/null | sort -nr | head -n 20 || true
+  echo "--- system_ext/ subdirs >= 15 MiB ---"
+  du -m --max-depth=2 "$WORK_DIR/trees/system_ext" 2>/dev/null | awk '$1 >= 15' | sort -nr || true
+  echo ""
+  echo "--- system/ subdirs >= 15 MiB ---"
+  du -m --max-depth=3 "$WORK_DIR/trees/system/system" 2>/dev/null | awk '$1 >= 15' | sort -nr || true
 } > "$OUT_DIR/size_report.txt"
 cat "$OUT_DIR/size_report.txt"
 
