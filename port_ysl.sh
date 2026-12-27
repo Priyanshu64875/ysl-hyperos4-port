@@ -284,9 +284,11 @@ repack_tree() {
   else
     local sz_mb
     sz_mb="$(du -sm "$src" | awk '{print $1}')"
-    local alloc_mb=$((sz_mb + 64))
+    # Generous staging allocation (+25% + 192 MiB) so rsync never hits ENOSPC; resize2fs -M shrinks it tightly after
+    local alloc_mb=$((sz_mb + sz_mb / 4 + 192))
+    echo "  Packing ${part}.img (ext4, tree=${sz_mb} MiB, staging=${alloc_mb} MiB)..."
     truncate -s "${alloc_mb}M" "$out_img"
-    mkfs.ext4 -q -L "$part" -b 4096 "$out_img"
+    mkfs.ext4 -q -L "$part" -b 4096 -m 0 -O ^has_journal "$out_img"
     local mnt="$WORK_DIR/mnt_repack_${part}"
     mkdir -p "$mnt"
     mount -o loop "$out_img" "$mnt"
@@ -294,6 +296,7 @@ repack_tree() {
     local mnt_prefix="/"
     [[ "$part" != "system" ]] && mnt_prefix="/${part}"
     python3 "${ROOT_DIR}/tools/apply_file_contexts.py" "$mnt" "$mnt_prefix" "$PLAT_FC" "$SYSEXT_FC" "$PROD_FC"
+    sync
     umount "$mnt"
     e2fsck -fy "$out_img" >/dev/null 2>&1 || true
     resize2fs -M "$out_img" >/dev/null 2>&1 || true
