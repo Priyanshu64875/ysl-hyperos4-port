@@ -76,4 +76,5 @@ jobs:
           name: ysl-hyperos4-lite-images
           path: |
             out/*.img*
+            out/flash_fastbootd.*
           if-no-files-found: warn
