@@ -96,6 +96,33 @@ for img in boot.img dtbo.img vendor_boot.img vendor.img odm.img; do
   fi
 done
 
+# Extract lightweight WebView from base ROM if available (saves ~350+ MiB vs donor Trichrome)
+BASE_WEBVIEW_DIR="$WORK_DIR/base_webview"
+mkdir -p "$BASE_WEBVIEW_DIR"
+for bpart in product system_ext system; do
+  bimg="$WORK_DIR/base_imgs/${bpart}.img"
+  [[ -f "$bimg" ]] || continue
+  if file -b "$bimg" 2>/dev/null | grep -qi "sparse"; then
+    simg2img "$bimg" "${bimg}.raw" && mv "${bimg}.raw" "$bimg"
+  fi
+  bmnt="$WORK_DIR/mnt_base_${bpart}"
+  mkdir -p "$bmnt"
+  if mount -o ro,loop "$bimg" "$bmnt" 2>/dev/null; then
+    for wv in "$bmnt/app/webview" "$bmnt/product/app/webview" "$bmnt/system/app/webview" "$bmnt/app/WebViewGoogle" "$bmnt/product/app/WebViewGoogle"; do
+      if [[ -d "$wv" ]]; then
+        wv_mb=$(du -sm "$wv" | awk '{print $1}')
+        if [[ "$wv_mb" -lt 220 ]]; then
+          rsync -aHAX "$wv/" "$BASE_WEBVIEW_DIR/webview/"
+          echo "  Extracted base WebView (${wv_mb} MiB) from ${bpart}.img"
+          break
+        fi
+      fi
+    done
+    umount "$bmnt"
+  fi
+  [[ -d "$BASE_WEBVIEW_DIR/webview" ]] && break
+done
+
 echo "[4/8] Inspecting base vendor.img compatibility..."
 VENDOR_REPORT="$OUT_DIR/vendor_report.txt"
 {
@@ -234,6 +261,21 @@ if [[ -f "$DEBLOAT_LIST" ]]; then
   echo "  Total debloated entries removed: $REMOVED_COUNT"
 fi
 
+# Swap heavy donor WebViewGoogle64 + TrichromeLibrary64 (448 MiB) with base WebView if extracted
+if [[ -d "$BASE_WEBVIEW_DIR/webview" && -d "$WORK_DIR/trees/product/app/WebViewGoogle64" ]]; then
+  rm -rf "$WORK_DIR/trees/product/app/WebViewGoogle64" "$WORK_DIR/trees/product/app/TrichromeLibrary64"
+  rsync -aHAX "$BASE_WEBVIEW_DIR/webview/" "$WORK_DIR/trees/product/app/webview/"
+  echo "  Swapped donor WebViewGoogle64+TrichromeLibrary64 with lightweight base WebView"
+fi
+
+# Trim extra donor ringtones/alarms/notifications (keep UI sounds) to save ~25 MiB
+if [[ -d "$WORK_DIR/trees/product/media/audio/ringtones" ]]; then
+  find "$WORK_DIR/trees/product/media/audio/ringtones" -type f | sort | tail -n +4 | xargs -r rm -f
+fi
+if [[ -d "$WORK_DIR/trees/product/media/audio/notifications" ]]; then
+  find "$WORK_DIR/trees/product/media/audio/notifications" -type f | sort | tail -n +4 | xargs -r rm -f
+fi
+
 # Safely strip app/*/oat & priv-app/*/oat ONLY when the APK already includes classes.dex
 OAT_FREED=0
 for tree in "$WORK_DIR/trees/product" "$WORK_DIR/trees/system_ext" "$WORK_DIR/trees/system/system"; do
@@ -282,13 +324,13 @@ repack_tree() {
   if [[ "$FS_TYPE" == "erofs" ]]; then
     mkfs.erofs -E legacy-compress -zlz4hc,9 "$out_img" "$src" >/dev/null
   else
-    local sz_mb
+    local sz_mb inodes alloc_mb
     sz_mb="$(du -sm "$src" | awk '{print $1}')"
-    # Generous staging allocation (+25% + 192 MiB) so rsync never hits ENOSPC; resize2fs -M shrinks it tightly after
-    local alloc_mb=$((sz_mb + sz_mb / 4 + 192))
-    echo "  Packing ${part}.img (ext4, tree=${sz_mb} MiB, staging=${alloc_mb} MiB)..."
+    inodes="$(find "$src" | wc -l)"
+    alloc_mb=$((sz_mb + sz_mb / 10 + 64))
+    echo "  Packing ${part}.img (ext4, tree=${sz_mb} MiB, inodes=${inodes}, staging=${alloc_mb} MiB)..."
     truncate -s "${alloc_mb}M" "$out_img"
-    mkfs.ext4 -q -L "$part" -b 4096 -m 0 -O ^has_journal "$out_img"
+    mkfs.ext4 -q -L "$part" -b 4096 -m 0 -N $((inodes + 1024)) -O ^has_journal "$out_img"
     local mnt="$WORK_DIR/mnt_repack_${part}"
     mkdir -p "$mnt"
     mount -o loop "$out_img" "$mnt"
@@ -297,9 +339,10 @@ repack_tree() {
     [[ "$part" != "system" ]] && mnt_prefix="/${part}"
     python3 "${ROOT_DIR}/tools/apply_file_contexts.py" "$mnt" "$mnt_prefix" "$PLAT_FC" "$SYSEXT_FC" "$PROD_FC"
     sync
-    umount "$mnt"
-    e2fsck -fy "$out_img" >/dev/null 2>&1 || true
-    resize2fs -M "$out_img" >/dev/null 2>&1 || true
+    umount -d "$mnt"
+    e2fsck -f -y "$out_img" || true
+    resize2fs -M "$out_img"
+    echo "  Shrunk ${part}.img -> $(du -m "$out_img" | awk '{print $1}') MiB"
   fi
 }
 
