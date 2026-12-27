@@ -5,6 +5,10 @@
 
 # --- Verified steppe OS4.0.6.0.XAVMIXM Heavy Bloat Paths ---
 data-app
+ai
+opcust
+etc/precust_theme
+usr/srec
 priv-app/VelvetCtS
 priv-app/MIBrowserGlobal_builtin_before_2021
 priv-app/Messages_arm64_hdpi
@@ -12,12 +16,32 @@ priv-app/MIUIMusicGlobal
 priv-app/MIUIVideoPlayer
 priv-app/MiuiCamera
 priv-app/MIUIGalleryGlobal
+priv-app/MIUIAICR
+priv-app/MIUICleanMasterGlobal-cleaner
+priv-app/MIUIAod
+priv-app/AndroidSystemIntelligence_Features_arm64
+priv-app/PrivateComputeServices_arm64
+priv-app/FamilyLinkParentalControls
+priv-app/PersonalSafety
+priv-app/AppFinder
+priv-app/MIUIGlobalMinusScreenWidget
+priv-app/MIShareGlobal
 priv-app/MIUICloudServiceGlobal
 priv-app/MIUIShareGlobal
 priv-app/MIUIYellowPageGlobal
 priv-app/MIUICalendarGlobal
 priv-app/MIUINotes
 priv-app/MiGameCenterSDKService
+app/YTMusic
+app/talkback
+app/MiLinkOS4GlobalLiteV2
+app/mi_connect_service
+app/MIUIMiPicks
+app/MediaViewerGlobal
+app/GoogleOne_arm64
+app/MiBugReportOS4Global
+app/HyperGalleryPluginGlobal
+app/SwitchAccess
 app/GoogleCalendarSyncAdapter
 app/GoogleContactsSyncAdapter
 app/TalkBack
