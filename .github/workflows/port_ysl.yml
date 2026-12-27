@@ -1,0 +1,69 @@
+name: Port HyperOS 4 Lite for ysl
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_rom_url:
+        description: "Direct URL to Infinity X 4.2 (A17) ysl base ROM zip (with sandy kernel)"
+        required: true
+        type: string
+      donor_rom_url:
+        description: "Direct URL to HyperOS 4 (A17) donor ROM zip (default: Redmi 17 5G steppe OS4.0.6.0.XAVMIXM)"
+        required: true
+        default: "https://bn.d.miui.com/OS4.0.6.0.XAVMIXM/steppe_global-ota_full-OS4.0.6.0.XAVMIXM-user-17.0-6882c11e4c.zip"
+        type: string
+      target_hyperos:
+        description: "Target HyperOS label"
+        required: false
+        default: "hyperos4"
+        type: choice
+        options:
+          - hyperos4
+          - hyperos3
+      fs_type:
+        description: "Partition filesystem (erofs recommended for 3.5 GB mi8953_dynpart pool)"
+        required: false
+        default: "erofs"
+        type: choice
+        options:
+          - erofs
+          - ext4
+
+jobs:
+  port-ysl:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout workspace
+        uses: actions/checkout@v4
+
+      - name: Free maximum runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Install porting dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip rsync e2fsprogs python3 brotli android-sdk-libsparse-utils erofs-utils curl file zstd golang-go
+          go install github.com/ssut/payload-dumper-go@latest
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+
+      - name: Download base & donor ROMs
+        run: |
+          mkdir -p base donor
+          curl -L --fail -A "Mozilla/5.0" "${{ inputs.base_rom_url }}" -o base/base.zip
+          curl -L --fail -A "Mozilla/5.0" "${{ inputs.donor_rom_url }}" -o donor/donor.zip
+          ls -lh base/ donor/
+
+      - name: Run trimmed port script
+        run: |
+          chmod +x port_ysl.sh
+          sudo -E env "PATH=$HOME/go/bin:$PATH" ./port_ysl.sh --base base/base.zip --donor donor/donor.zip --target "${{ inputs.target_hyperos }}" --fs "${{ inputs.fs_type }}"
+
+      - name: Upload reports & built images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ysl-hyperos4-lite-out
+          path: out/
+          if-no-files-found: warn
