@@ -1,0 +1,10 @@
+# Never commit multi-GB ROM zips, extracted trees, or output images
+base/
+donor/
+work/
+out/
+*.zip
+*.img
+*.bin
+*.br
+*.dat
