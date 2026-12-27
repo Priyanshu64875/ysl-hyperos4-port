@@ -59,6 +59,10 @@ app/Updater
 app/MiSound
 app/SecurityCoreAdd
 app/MIUISecurityAdd
+app/MIUIThemeManagerGlobal
+app/MIUIXiaomiAccountGlobal
+app/MIUIFileExplorerGlobal
+app/MIUIScreenshot
 app/TalkBack
 app/WebViewGoogle64-Stub
 lib64/litert
