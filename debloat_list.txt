@@ -3,6 +3,26 @@
 # Keeps core framework, SystemUI, MiuiHome launcher, Settings, Telephony/RIL,
 # Wi-Fi, Bluetooth, SecurityCenter (core), and basic Camera/Gallery.
 
+# --- Verified steppe OS4.0.6.0.XAVMIXM Heavy Bloat Paths ---
+data-app
+priv-app/VelvetCtS
+priv-app/MIBrowserGlobal_builtin_before_2021
+priv-app/Messages_arm64_hdpi
+priv-app/MIUIMusicGlobal
+priv-app/MIUIVideoPlayer
+priv-app/MiuiCamera
+priv-app/MIUIGalleryGlobal
+priv-app/MIUICloudServiceGlobal
+priv-app/MIUIShareGlobal
+priv-app/MIUIYellowPageGlobal
+priv-app/MIUICalendarGlobal
+priv-app/MIUINotes
+priv-app/MiGameCenterSDKService
+app/GoogleCalendarSyncAdapter
+app/GoogleContactsSyncAdapter
+app/TalkBack
+app/WebViewGoogle64-Stub
+
 # --- HyperOS 3 / 4 AI, LLM & Heavy Feature Bloat ---
 app/HyperAI
 app/XiaomiHyperAI
