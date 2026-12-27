@@ -10,7 +10,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE_ROM=""
 DONOR_ROM=""
 TARGET_HYPEROS="hyperos4"
-FS_TYPE="erofs"
+FS_TYPE="ext4"
 WORK_DIR="${ROOT_DIR}/work"
 OUT_DIR="${ROOT_DIR}/out"
 DEBLOAT_LIST="${ROOT_DIR}/debloat_list.txt"
@@ -209,7 +209,7 @@ if [[ -d "$WORK_DIR/trees/mi_ext" ]]; then
   rm -rf "$WORK_DIR/trees/mi_ext"
 fi
 
-echo "[7/8] Applying aggressive Lite debloat list & Mi8953_4_19 props..."
+echo "[7/8] Applying aggressive Lite debloat list, safe oat stripping & Mi8953_4_19 props..."
 if [[ -f "$DEBLOAT_LIST" ]]; then
   REMOVED_COUNT=0
   while IFS= read -r line; do
@@ -220,6 +220,10 @@ if [[ -f "$DEBLOAT_LIST" ]]; then
       "$WORK_DIR/trees/product" \
       "$WORK_DIR/trees/system_ext" \
       "$WORK_DIR/trees/system/system"; do
+      # Preserve system/system/fonts (only remove product/fonts etc.)
+      if [[ "$line" == "fonts" && "$root" == "$WORK_DIR/trees/system/system" ]]; then
+        continue
+      fi
       if [[ -e "$root/$line" ]]; then
         rm -rf "$root/$line"
         REMOVED_COUNT=$((REMOVED_COUNT + 1))
@@ -229,6 +233,20 @@ if [[ -f "$DEBLOAT_LIST" ]]; then
   done < "$DEBLOAT_LIST"
   echo "  Total debloated entries removed: $REMOVED_COUNT"
 fi
+
+# Safely strip app/*/oat & priv-app/*/oat ONLY when the APK already includes classes.dex
+OAT_FREED=0
+for tree in "$WORK_DIR/trees/product" "$WORK_DIR/trees/system_ext" "$WORK_DIR/trees/system/system"; do
+  for appdir in "$tree"/app/* "$tree"/priv-app/*; do
+    [[ -d "$appdir/oat" ]] || continue
+    apk="$(find "$appdir" -maxdepth 1 -name '*.apk' | head -n 1 || true)"
+    if [[ -n "$apk" ]] && python3 -c 'import sys, zipfile; sys.exit(0 if "classes.dex" in zipfile.ZipFile(sys.argv[1]).namelist() else 1)' "$apk" 2>/dev/null; then
+      rm -rf "$appdir/oat"
+      OAT_FREED=$((OAT_FREED + 1))
+    fi
+  done
+done
+echo "  Safely stripped precompiled oat/ from $OAT_FREED self-contained APKs"
 
 PROP_FILE="$WORK_DIR/trees/system/system/build.prop"
 if [[ -f "$PROP_FILE" ]]; then
@@ -251,6 +269,10 @@ EOF
 fi
 
 echo "[8/8] Repacking dynamic partitions (${FS_TYPE}) & checking mi8953_dynpart 3,580 MiB pool..."
+PLAT_FC="$WORK_DIR/trees/system/system/etc/selinux/plat_file_contexts"
+SYSEXT_FC="$WORK_DIR/trees/system_ext/etc/selinux/system_ext_file_contexts"
+PROD_FC="$WORK_DIR/trees/product/etc/selinux/product_file_contexts"
+
 repack_tree() {
   local part="$1"
   local src="$WORK_DIR/trees/$part"
@@ -262,13 +284,16 @@ repack_tree() {
   else
     local sz_mb
     sz_mb="$(du -sm "$src" | awk '{print $1}')"
-    local alloc_mb=$((sz_mb + 48))
+    local alloc_mb=$((sz_mb + 64))
     truncate -s "${alloc_mb}M" "$out_img"
     mkfs.ext4 -q -L "$part" -b 4096 "$out_img"
     local mnt="$WORK_DIR/mnt_repack_${part}"
     mkdir -p "$mnt"
     mount -o loop "$out_img" "$mnt"
     rsync -aHAX "$src/" "$mnt/"
+    local mnt_prefix="/"
+    [[ "$part" != "system" ]] && mnt_prefix="/${part}"
+    python3 "${ROOT_DIR}/tools/apply_file_contexts.py" "$mnt" "$mnt_prefix" "$PLAT_FC" "$SYSEXT_FC" "$PROD_FC"
     umount "$mnt"
     e2fsck -fy "$out_img" >/dev/null 2>&1 || true
     resize2fs -M "$out_img" >/dev/null 2>&1 || true
