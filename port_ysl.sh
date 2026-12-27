@@ -187,6 +187,16 @@ for p in system system_ext product mi_ext; do
   extract_partition "$p" "$WORK_DIR/trees/$p"
 done
 
+{
+  echo ""
+  echo "=== Donor System Compatibility Check ==="
+  grep -E 'ro\.system\.build\.version|ro\.build\.version\.sdk|ro\.build\.version\.release|ro\.product\.system' "$WORK_DIR/trees/system/system/build.prop" 2>/dev/null || true
+  echo "--- system/etc/selinux/plat_sepolicy_vers.txt ---"
+  cat "$WORK_DIR/trees/system/system/etc/selinux/plat_sepolicy_vers.txt" 2>/dev/null || echo "(not found)"
+  echo "--- system/etc/selinux/mapping ---"
+  ls -1 "$WORK_DIR/trees/system/system/etc/selinux/mapping/" 2>/dev/null || true
+} | tee -a "$VENDOR_REPORT"
+
 # Fold mi_ext into product/system since mi8953_dynpart has no mi_ext partition
 if [[ -d "$WORK_DIR/trees/mi_ext" ]]; then
   echo "  Merging mi_ext overlays/apps into product & system..."
@@ -301,6 +311,43 @@ if [[ "$TOTAL_BYTES" -gt "$DYNPART_MAX_BYTES" ]]; then
   echo "OVER BUDGET: $((TOTAL_BYTES / 1024 / 1024)) MiB > ${DYNPART_MAX_MB} MiB! Trim more entries from debloat_list.txt."
   exit 2
 fi
+
+echo "Generating fastbootd flash scripts..."
+{
+  echo "@echo off"
+  echo "echo Reboot device into fastbootd (Recovery -^> Advanced -^> Enter Fastboot) and press any key..."
+  echo "pause"
+  for p in system system_ext product vendor odm; do
+    if [[ -f "$OUT_DIR/${p}.img" ]]; then
+      sz=$(stat -c%s "$OUT_DIR/${p}.img")
+      echo "fastboot resize-logical-partition ${p} ${sz}"
+    fi
+  done
+  for p in odm vendor system system_ext product boot; do
+    if [[ -f "$OUT_DIR/${p}.img" ]]; then
+      echo "fastboot flash ${p} ${p}.img"
+    fi
+  done
+  echo "echo If first boot from Infinity X, wipe data (fastboot -w) if encrypted/incompatible."
+  echo "pause"
+} > "$OUT_DIR/flash_fastbootd.bat"
+
+{
+  echo "#!/usr/bin/env bash"
+  echo "set -euo pipefail"
+  for p in system system_ext product vendor odm; do
+    if [[ -f "$OUT_DIR/${p}.img" ]]; then
+      sz=$(stat -c%s "$OUT_DIR/${p}.img")
+      echo "fastboot resize-logical-partition ${p} ${sz}"
+    fi
+  done
+  for p in odm vendor system system_ext product boot; do
+    if [[ -f "$OUT_DIR/${p}.img" ]]; then
+      echo "fastboot flash ${p} ${p}.img"
+    fi
+  done
+} > "$OUT_DIR/flash_fastbootd.sh"
+chmod +x "$OUT_DIR/flash_fastbootd.sh"
 
 echo "Compressing output images for artifact upload..."
 for img in "$OUT_DIR"/*.img; do
