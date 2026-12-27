@@ -9,6 +9,10 @@ ai
 opcust
 etc/precust_theme
 usr/srec
+pangu
+fonts
+media/theme
+prebuilts
 priv-app/VelvetCtS
 priv-app/MIBrowserGlobal_builtin_before_2021
 priv-app/Messages_arm64_hdpi
@@ -19,6 +23,7 @@ priv-app/MIUIGalleryGlobal
 priv-app/MIUIAICR
 priv-app/MIUICleanMasterGlobal-cleaner
 priv-app/MIUIAod
+priv-app/MiLauncherGlobal
 priv-app/AndroidSystemIntelligence_Features_arm64
 priv-app/PrivateComputeServices_arm64
 priv-app/FamilyLinkParentalControls
@@ -32,6 +37,9 @@ priv-app/MIUIYellowPageGlobal
 priv-app/MIUICalendarGlobal
 priv-app/MIUINotes
 priv-app/MiGameCenterSDKService
+priv-app/Backup
+priv-app/GoogleRestore
+priv-app/AIService
 app/YTMusic
 app/talkback
 app/MiLinkOS4GlobalLiteV2
@@ -44,8 +52,16 @@ app/HyperGalleryPluginGlobal
 app/SwitchAccess
 app/GoogleCalendarSyncAdapter
 app/GoogleContactsSyncAdapter
+app/GoogleContacts
+app/MIUICloudServiceGlobal
+app/MIUISystemAppUpdater
+app/Updater
+app/MiSound
+app/SecurityCoreAdd
+app/MIUISecurityAdd
 app/TalkBack
 app/WebViewGoogle64-Stub
+lib64/litert
 
 # --- HyperOS 3 / 4 AI, LLM & Heavy Feature Bloat ---
 app/HyperAI
