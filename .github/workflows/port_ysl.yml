@@ -44,7 +44,7 @@ jobs:
       - name: Install porting dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip rsync e2fsprogs python3 brotli android-sdk-libsparse-utils erofs-utils curl file zstd golang-go
+          sudo apt-get install -y unzip rsync e2fsprogs python3 brotli android-sdk-libsparse-utils erofs-utils curl file zstd golang-go liblzma-dev
           go install github.com/ssut/payload-dumper-go@latest
           echo "$HOME/go/bin" >> "$GITHUB_PATH"
 
@@ -54,6 +54,7 @@ jobs:
           curl -L --fail -A "Mozilla/5.0" "${{ inputs.base_rom_url }}" -o base/base.zip
           curl -L --fail -A "Mozilla/5.0" "${{ inputs.donor_rom_url }}" -o donor/donor.zip
           ls -lh base/ donor/
+          file base/base.zip donor/donor.zip
 
       - name: Run trimmed port script
         run: |
