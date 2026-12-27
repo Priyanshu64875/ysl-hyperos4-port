@@ -61,10 +61,19 @@ jobs:
           chmod +x port_ysl.sh
           sudo -E env "PATH=$HOME/go/bin:$PATH" ./port_ysl.sh --base base/base.zip --donor donor/donor.zip --target "${{ inputs.target_hyperos }}" --fs "${{ inputs.fs_type }}"
 
-      - name: Upload reports & built images
+      - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ysl-hyperos4-lite-out
-          path: out/
+          name: ysl-hyperos4-reports
+          path: out/*.txt
+          if-no-files-found: warn
+
+      - name: Upload built images
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ysl-hyperos4-lite-images
+          path: |
+            out/*.img*
           if-no-files-found: warn
